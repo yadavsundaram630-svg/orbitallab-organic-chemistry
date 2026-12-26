@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F766E" />
+  <meta name="description" content="OrbitalLab — Complete Class 11–12 Organic Chemistry study suite for NEET UG and UP Board. 100% offline PWA with mechanisms, simulators, POC lab, SM-2 spaced repetition, and print-ready cheat sheets." />
+  <title>OrbitalLab — Organic Chemistry Mastery (NEET &amp; UP Board)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/mhchem.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/smiles-drawer@2.4.2/dist/smiles-drawer.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.min.js" crossorigin="anonymous"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F766E'/%3E%3Cpolygon points='16,6 25,11 25,21 16,26 7,21 7,11' fill='none' stroke='%23FFFFFF' stroke-width='2.2' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='none' stroke='%23FFFFFF' stroke-width='1.8'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <!-- Minimal 56px Top Bar -->
+  <header class="topbar" id="topbar" role="banner">
+    <div class="topbar-inner">
+      <button class="brand-btn" id="btn-home" aria-label="Go to Home Dashboard">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2.5 20.5 7.5 20.5 16.5 12 21.5 3.5 16.5 3.5 7.5"></polygon>
+          <circle cx="12" cy="12" r="4"></circle>
+        </svg>
+        <span class="brand-text">OrbitalLab</span>
+      </button>
+
+      <div class="topbar-center">
+        <div class="segmented" role="group" aria-label="Exam mode switch">
+          <button class="seg-btn" id="mode-board" data-mode="board" aria-pressed="false" title="UP Board Mode (B)">Board</button>
+          <button class="seg-btn active" id="mode-neet" data-mode="neet" aria-pressed="true" title="NEET UG Mode (B)">NEET</button>
+        </div>
+
+        <button class="phase-pill" id="btn-phase" title="Switch Dashboard Phase">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span id="phase-label">NEET Sprint</span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button class="icon-btn search-trigger" id="btn-search" aria-label="Global Reagent Reverse-Search" title="Reagent Search (/)">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+          <span class="search-hint">Search reagents</span>
+          <kbd>/</kbd>
+        </button>
+
+        <select class="mam-mode-select" id="mam-mode-select" aria-label="Voice Coach Mode" title="Strict Desi Ma'am Voice Mode">
+          <option value="strict">Strict Ma’am</option>
+          <option value="didi">Friendly Didi</option>
+          <option value="silent">Silent Mode</option>
+        </select>
+
+        <button class="icon-btn" id="btn-theme" aria-label="Cycle theme (Lab Paper / Midnight Slate / Warm Sepia Book)" title="Cycle Theme: Lab Paper / Midnight Slate / Warm Sepia">
+          <svg class="icon-sm theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path>
+          </svg>
+          <svg class="icon-sm theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <line x1="12" y1="2" x2="12" y2="4.5"></line>
+            <line x1="12" y1="19.5" x2="12" y2="22"></line>
+            <line x1="4.93" y1="4.93" x2="6.7" y2="6.7"></line>
+            <line x1="17.3" y1="17.3" x2="19.07" y2="19.07"></line>
+            <line x1="2" y1="12" x2="4.5" y2="12"></line>
+            <line x1="19.5" y1="12" x2="22" y2="12"></line>
+            <line x1="4.93" y1="19.07" x2="6.7" y2="17.3"></line>
+            <line x1="17.3" y1="6.7" x2="19.07" y2="4.93"></line>
+          </svg>
+          <svg class="icon-sm theme-icon-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+        </button>
+
+        <button class="xp-badge" id="btn-stats" title="View progress, streaks, backup &amp; SM-2 stats">
+          <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span class="mono" id="xp-count">0</span>
+          <span class="xp-sep" aria-hidden="true"></span>
+          <span class="mono" id="streak-count">0d</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="app-root" class="app-root" role="main">
+    <noscript>
+      <div class="card" style="max-width:600px;margin:48px auto;padding:24px;">
+        <h1>JavaScript Required</h1>
+        <p>OrbitalLab runs 100% locally in your browser with zero servers. Please enable JavaScript to load the Organic Chemistry workspace.</p>
+      </div>
+    </noscript>
+  </main>
+
+  <!-- Slide-over Backdrop -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+  <!-- Slide-over Drawer: Global Reagent Reverse-Search -->
+  <aside class="drawer" id="drawer-search" aria-label="Global Reagent Reverse-Search" hidden>
+    <div class="drawer-header">
+      <div>
+        <h2>Reagent Reverse-Search</h2>
+        <p class="drawer-sub">Find every transformation, selectivity &amp; failure case</p>
+      </div>
+      <button class="icon-btn" data-close-drawer="drawer-search" aria-label="Close search drawer">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div class="search-input-wrap">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>
+        <input type="search" id="global-search-input" placeholder="e.g., PCC, Hinsberg, Zn-Hg, SOCl2, Cu/573K, Reimer..." autocomplete="off" />
+      </div>
+      <div class="chip-row" id="search-quick-chips"></div>
+      <div class="search-results" id="global-search-results"></div>
+    </div>
+  </aside>
+
+  <!-- Slide-over Drawer: Class Notes Summary & NCERT Sync -->
+  <aside class="drawer" id="drawer-notes" aria-label="Class Notes Summary" hidden>
+    <div class="drawer-header">
+      <div>
+        <h2 id="notes-drawer-title">Notes &amp; NCERT Sync</h2>
+        <p class="drawer-sub" id="notes-drawer-sub">Source citations, tricks &amp; key warnings</p>
+      </div>
+      <button class="icon-btn" data-close-drawer="drawer-notes" aria-label="Close notes drawer">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="notes-drawer-body"></div>
+  </aside>
+
+  <!-- Slide-over Drawer: Inline Card Editor / Custom Note Override -->
+  <aside class="drawer" id="drawer-edit" aria-label="Edit Card Override" hidden>
+    <div class="drawer-header">
+      <div>
+        <h2>Edit / Personal Override</h2>
+        <p class="drawer-sub">Saved locally in your browser &amp; overrides defaults</p>
+      </div>
+      <button class="icon-btn" data-close-drawer="drawer-edit" aria-label="Close editor drawer">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="edit-drawer-body"></div>
+  </aside>
+
+  <!-- Print-only Container (A4 Spider-Web Cheat Sheet / Mock Paper) -->
+  <section id="print-root" class="print-only" aria-hidden="true"></section>
+
+  <!-- Toast Root -->
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
