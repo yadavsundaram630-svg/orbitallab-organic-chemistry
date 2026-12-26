@@ -1,22 +1,19 @@
 /* =====================================================================
    engine/voiceMam.js
-   "Strict Desi Ma'am" Hinglish Voice Coach
-   - Uses browser-native Web Speech API (free, zero API keys!)
-   - Prioritizes female Indian voices (hi-IN / en-IN: Google हिन्दी,
-     Swara, Neerja, Lekha, Heera)
-   - Modes: 'strict' (Daant) | 'didi' (Friendly Didi) | 'silent' (Text bubble only)
-   - Pitch (~1.04) & Speed (0.85x / 0.95x / 1x / 1.2x)
-   - Live SVG waveform + aria-live="polite" speech bubble
-   - Optional SpeechRecognition for Feynman "Teacher Ban Jao" drill
+   Dual-Script "Strict Desi Ma'am" Hinglish Voice Coach
+   - Uses displayText (natural Roman Hinglish) in live speech bubble
+   - Speaks speakDevanagari (with hi-IN voice) or speakEnIN (en-IN fallback)
+   - Chemical Speech Sanitizer converts formulas/symbols cleanly with pauses
+   - Mode toggle: 'strict' | 'didi' | 'silent'
+   - Lang toggle: 'hi-IN' (Hindi-Hinglish) | 'en-IN' (Indian English)
+   - Zero paid APIs, 100% browser-native Web Speech API
    ===================================================================== */
 
 import { MAM_SCRIPTS, buildReExplainAngles } from '../data/mam_scripts.js';
 import { loadState, saveState } from './voiceAndState.js';
 
-const PREFERRED_VOICE_PATTERNS = [
-  /google.*हिन्दी/i, /swara/i, /neerja/i, /lekha/i, /heera/i, /kalpana/i,
-  /priya/i, /veena/i, /raveena/i, /aditi/i, /kajal/i, /indian/i
-];
+const PREFERRED_HI_PATTERNS = [/google.*हिन्दी/i, /swara/i, /lekha/i, /kalpana/i, /hi[-_]in/i];
+const PREFERRED_EN_IN_PATTERNS = [/neerja/i, /heera/i, /veena/i, /raveena/i, /aditi/i, /google.*english.*india/i, /en[-_]in/i];
 
 let currentBubble = {
   mood: 'idle',
@@ -25,7 +22,7 @@ let currentBubble = {
   angleIdx: 0
 };
 let lastScriptIdx = -1;
-let bubbleListeners = new Set();
+const bubbleListeners = new Set();
 
 export function onMamUpdate(fn) {
   bubbleListeners.add(fn);
@@ -42,14 +39,98 @@ export function getMamBubbleState() {
   return { ...currentBubble };
 }
 
+/* Chemical Speech Sanitizer — makes formulas & symbols sound natural */
+export function sanitizeForSpeech(rawText, lang = 'hi-IN') {
+  const isHi = /^hi/i.test(lang);
+  let t = String(rawText || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, ' and ')
+    .replace(/&lt;/g, ' less than ')
+    .replace(/&gt;/g, ' greater than ')
+    .replace(/&nbsp;/g, ' ');
+
+  const replacements = [
+    [/623\s*K\s*,\s*300\s*atm/gi, isHi ? '623 Kelvin और 300 atmosphere' : '623 Kelvin and 300 atmosphere'],
+    [/H₂SO₄|H2SO4/g, 'H 2 S O 4'],
+    [/CrO₂Cl₂|CrO2Cl2/g, 'chromyl chloride'],
+    [/SOCl₂|SOCl2/g, 'S O C l 2'],
+    [/NaBH₄|NaBH4/g, 'sodium borohydride'],
+    [/LiAlH₄|LiAlH4/g, 'lithium aluminium hydride'],
+    [/KMnO₄|KMnO4/g, 'K M n O 4'],
+    [/K₂Cr₂O₇|K2Cr2O7/g, 'potassium dichromate'],
+    [/HNO₃|HNO3/g, 'H N O 3'],
+    [/CHCl₃|CHCl3/g, 'chloroform'],
+    [/CHI₃|CHI3/g, 'iodoform'],
+    [/NaHCO₃|NaHCO3/g, 'sodium bicarbonate'],
+    [/NaHSO₃|NaHSO3/g, 'sodium bisulfite'],
+    [/H₃PO₂|H3PO2/g, 'hypophosphorous acid'],
+    [/HBF₄|HBF4/g, 'H B F 4'],
+    [/B₂H₆|B2H6/g, 'diborane'],
+    [/H₂O₂|H2O2/g, 'hydrogen peroxide'],
+    [/H₂O|H2O/g, 'water'],
+    [/H₃O⁺|H3O\+/g, 'H 3 O plus'],
+    [/CO₂|CO2/g, 'C O 2'],
+    [/SO₂|SO2/g, 'S O 2'],
+    [/SN1|S<sub>N<\/sub>1/gi, 'S N 1'],
+    [/SN2|S<sub>N<\/sub>2/gi, 'S N 2'],
+    [/SNi|S<sub>N<\/sub>i/gi, 'S N i'],
+    [/N₂⁺|N2\+/g, 'N 2 plus'],
+    [/N₂|N2/g, 'N 2'],
+    [/H₂|H2/g, 'H 2'],
+    [/O₃|O3/g, 'ozone'],
+    [/Br₂|Br2/g, 'bromine'],
+    [/Cl₂|Cl2/g, 'chlorine'],
+    [/I₂|I2/g, 'iodine'],
+    [/NH₃|NH3/g, 'ammonia'],
+    [/NH₂OH|NH2OH/g, 'hydroxylamine'],
+    [/Cu₂O|Cu2O/g, 'copper 1 oxide'],
+    [/AgNO₃|AgNO3/g, 'silver nitrate'],
+    [/FeCl₃|FeCl3/g, 'ferric chloride'],
+    [/AlCl₃|AlCl3/g, 'aluminium chloride'],
+    [/\[Fe\(SCN\)\]²⁺/g, 'iron thiocyanate complex'],
+    [/:CCl₂|:CCl2/g, 'dichlorocarbene'],
+    [/δ\+|δ⁺/g, 'partial positive'],
+    [/δ−|δ⁻|δ-/g, 'partial negative'],
+    [/α-H/g, 'alpha hydrogen'],
+    [/β-H/g, 'beta hydrogen'],
+    [/1°/g, 'primary'],
+    [/2°/g, 'secondary'],
+    [/3°/g, 'tertiary'],
+    [/pKₐ|pK_a|pKa/g, 'p K a'],
+    [/pK_b|pKb/g, 'p K b'],
+    [/→/g, isHi ? ' से बनता है, ' : ' gives, '],
+    [/⇌/g, ' in equilibrium with '],
+    [/↑/g, isHi ? ' gas निकलती है, ' : ' gas evolves, '],
+    [/↓/g, isHi ? ' precipitate बनता है, ' : ' precipitate forms, '],
+    [/Δ/g, isHi ? ' heat के साथ ' : ' with heat '],
+    [/≡/g, ' triple bond '],
+    [/–|—/g, ' '],
+    [/\(|\)/g, ', '],
+    [/\|/g, '. '],
+    [/·/g, ', '],
+    [/\s+/g, ' ']
+  ];
+
+  for (const [pat, rep] of replacements) {
+    t = t.replace(pat, rep);
+  }
+  return t.replace(/,\s*,+/g, ', ').replace(/\.\s*\.+/g, '. ').trim();
+}
+
 export function getAvailableIndianVoices() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
   const all = window.speechSynthesis.getVoices() || [];
-  const indian = all.filter((v) => /hi[-_]IN|en[-_]IN/i.test(v.lang) || PREFERRED_VOICE_PATTERNS.some((re) => re.test(v.name)));
+  const indian = all.filter((v) => /hi[-_]IN|en[-_]IN/i.test(v.lang) || [...PREFERRED_HI_PATTERNS, ...PREFERRED_EN_IN_PATTERNS].some((re) => re.test(v.name)));
   return indian.length ? indian : all.slice(0, 12);
 }
 
-function pickBestVoice() {
+export function hasHindiVoicePack() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  const all = window.speechSynthesis.getVoices() || [];
+  return all.some((v) => /hi[-_]IN/i.test(v.lang) || /google.*हिन्दी|swara|lekha|kalpana/i.test(v.name));
+}
+
+function pickBestVoice(targetLang = 'hi-IN') {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const st = loadState();
   const all = window.speechSynthesis.getVoices() || [];
@@ -58,11 +139,14 @@ function pickBestVoice() {
     const exact = all.find((v) => v.name === st.mamVoice);
     if (exact) return exact;
   }
-  for (const pat of PREFERRED_VOICE_PATTERNS) {
-    const hit = all.find((v) => pat.test(v.name));
+  const patterns = /^hi/i.test(targetLang)
+    ? [...PREFERRED_HI_PATTERNS, ...PREFERRED_EN_IN_PATTERNS]
+    : [...PREFERRED_EN_IN_PATTERNS, ...PREFERRED_HI_PATTERNS];
+  for (const pat of patterns) {
+    const hit = all.find((v) => pat.test(v.name) || pat.test(v.lang));
     if (hit) return hit;
   }
-  return all.find((v) => /hi[-_]IN/i.test(v.lang)) || all.find((v) => /en[-_]IN/i.test(v.lang)) || all[0];
+  return all[0];
 }
 
 export function setMamMode(mode) {
@@ -73,6 +157,12 @@ export function setMamMode(mode) {
   emitUpdate();
 }
 
+export function setMamLang(lang) {
+  const st = loadState();
+  st.mamLang = lang === 'en-IN' ? 'en-IN' : 'hi-IN';
+  saveState(st);
+}
+
 export function setMamVoice(voiceName) {
   const st = loadState();
   st.mamVoice = voiceName;
@@ -81,7 +171,7 @@ export function setMamVoice(voiceName) {
 
 export function setMamRate(rate) {
   const st = loadState();
-  st.mamRate = Number(rate) || 0.96;
+  st.mamRate = Number(rate) || 0.92;
   saveState(st);
 }
 
@@ -93,8 +183,8 @@ export function stopMamSpeech() {
   emitUpdate();
 }
 
-function pickScript(arr) {
-  if (!arr || !arr.length) return '';
+function pickScriptObj(arr) {
+  if (!arr || !arr.length) return { displayText: '', speakDevanagari: '', speakEnIN: '' };
   let idx = Math.floor(Math.random() * arr.length);
   if (arr.length > 1 && idx === lastScriptIdx) idx = (idx + 1) % arr.length;
   lastScriptIdx = idx;
@@ -103,20 +193,21 @@ function pickScript(arr) {
 
 function fillTemplate(tpl, ctx = {}) {
   const clean = (s) => String(s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-  return tpl
+  return String(tpl || '')
     .replaceAll('{name}', clean(ctx.name) || 'is reaction')
     .replaceAll('{reagent}', clean(ctx.reagent) || 'reagent')
     .replaceAll('{substrate}', clean(ctx.substrate) || 'substrate')
     .replaceAll('{trap}', clean(ctx.trap) || 'NCERT exception')
     .replaceAll('{trick}', clean(ctx.trick) || '')
-    .replaceAll('{missed}', clean(ctx.missed) || 'key NCERT concept');
+    .replaceAll('{missed}', clean(ctx.missed) || 'key concept');
 }
 
-export function speakAsMam(text, mood = 'info', { slow = false } = {}) {
+/* Dual-script speaker: shows natural Roman Hinglish, speaks Devanagari (hi-IN) or Indian English (en-IN) */
+export function speakAsMamDual({ displayText, speakDevanagari, speakEnIN }, mood = 'info', { slow = false } = {}) {
   const st = loadState();
   const mode = st.mamMode || 'strict';
-  const cleanText = String(text || '').replace(/<[^>]+>/g, ' ').replace(/→/g, ' gives ').replace(/Δ/g, ' heat ').replace(/\s+/g, ' ').trim();
-  currentBubble = { ...currentBubble, mood, text: cleanText, speaking: false };
+  const cleanDisplay = String(displayText || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  currentBubble = { ...currentBubble, mood, text: cleanDisplay, speaking: false };
 
   if (mode === 'silent' || typeof window === 'undefined' || !('speechSynthesis' in window)) {
     emitUpdate();
@@ -125,17 +216,22 @@ export function speakAsMam(text, mood = 'info', { slow = false } = {}) {
 
   try {
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(cleanText);
-    const voice = pickBestVoice();
+    const prefLang = st.mamLang || 'hi-IN';
+    const voice = pickBestVoice(prefLang);
+    const useHindi = prefLang === 'hi-IN' && voice && /hi[-_]in/i.test(voice.lang);
+    const rawSpoken = useHindi ? (speakDevanagari || cleanDisplay) : (speakEnIN || cleanDisplay);
+    const spoken = sanitizeForSpeech(rawSpoken, useHindi ? 'hi-IN' : 'en-IN');
+
+    const utter = new SpeechSynthesisUtterance(spoken);
     if (voice) {
       utter.voice = voice;
-      utter.lang = voice.lang || 'hi-IN';
+      utter.lang = voice.lang || (useHindi ? 'hi-IN' : 'en-IN');
     } else {
-      utter.lang = 'hi-IN';
+      utter.lang = prefLang;
     }
-    const baseRate = Number(st.mamRate) || 0.96;
-    utter.rate = slow ? Math.max(0.8, baseRate - 0.1) : baseRate;
-    utter.pitch = mode === 'strict' ? 1.05 : 1.03;
+    const baseRate = Number(st.mamRate) || 0.92;
+    utter.rate = slow ? Math.max(0.78, baseRate - 0.1) : baseRate;
+    utter.pitch = 1.01;
 
     utter.onstart = () => { currentBubble.speaking = true; emitUpdate(); };
     utter.onend = () => { currentBubble.speaking = false; emitUpdate(); };
@@ -150,6 +246,10 @@ export function speakAsMam(text, mood = 'info', { slow = false } = {}) {
   }
 }
 
+export function speakAsMam(text, mood = 'info', opts = {}) {
+  return speakAsMamDual({ displayText: text, speakDevanagari: text, speakEnIN: text }, mood, opts);
+}
+
 export function mamReactStrike(strikeCount, q) {
   const st = loadState();
   const pack = st.mamMode === 'didi' ? MAM_SCRIPTS.didi : MAM_SCRIPTS.strict;
@@ -161,38 +261,62 @@ export function mamReactStrike(strikeCount, q) {
   };
 
   if (strikeCount <= 1) {
-    const line = fillTemplate(pickScript(pack.strike1), ctx);
-    const full = `${line} Hint 1: ${q?.hint1 || ''}`;
-    speakAsMam(full, 'warn');
-    return full;
+    const obj = pickScriptObj(pack.strike1);
+    const h = q?.hint1 || '';
+    const displayText = `${fillTemplate(obj.displayText, ctx)} Hint 1: ${h}`;
+    speakAsMamDual({
+      displayText,
+      speakDevanagari: `${fillTemplate(obj.speakDevanagari, ctx)} hint 1 है, ${h}`,
+      speakEnIN: `${fillTemplate(obj.speakEnIN, ctx)} Hint 1: ${h}`
+    }, 'warn');
+    return displayText;
   }
   if (strikeCount === 2) {
-    const line = fillTemplate(pickScript(pack.strike2), ctx);
-    const full = `${line} Hint 2: ${q?.hint2 || ''}`;
-    speakAsMam(full, 'scold');
-    return full;
+    const obj = pickScriptObj(pack.strike2);
+    const h = q?.hint2 || '';
+    const displayText = `${fillTemplate(obj.displayText, ctx)} Hint 2: ${h}`;
+    speakAsMamDual({
+      displayText,
+      speakDevanagari: `${fillTemplate(obj.speakDevanagari, ctx)} hint 2 है, ${h}`,
+      speakEnIN: `${fillTemplate(obj.speakEnIN, ctx)} Hint 2: ${h}`
+    }, 'scold');
+    return displayText;
   }
-  const line = fillTemplate(pickScript(pack.strike3), ctx);
-  const full = `${line} ${q?.mechanism || ''}`;
-  speakAsMam(full, 'roast', { slow: true });
-  return full;
+  const obj = pickScriptObj(pack.strike3);
+  const mech = q?.mechanism || '';
+  const displayText = `${fillTemplate(obj.displayText, ctx)} ${mech}`;
+  speakAsMamDual({
+    displayText,
+    speakDevanagari: `${fillTemplate(obj.speakDevanagari, ctx)} ${mech}`,
+    speakEnIN: `${fillTemplate(obj.speakEnIN, ctx)} ${mech}`
+  }, 'roast', { slow: true });
+  return displayText;
 }
 
 export function mamPraise(q) {
   const st = loadState();
   const pack = st.mamMode === 'didi' ? MAM_SCRIPTS.didi : MAM_SCRIPTS.strict;
   const ctx = { reagent: q?.sourceCard?.reagent || 'reagent' };
-  const line = fillTemplate(pickScript(pack.praise), ctx);
-  speakAsMam(line, 'praise');
-  return line;
+  const obj = pickScriptObj(pack.praise);
+  const displayText = fillTemplate(obj.displayText, ctx);
+  speakAsMamDual({
+    displayText,
+    speakDevanagari: fillTemplate(obj.speakDevanagari, ctx),
+    speakEnIN: fillTemplate(obj.speakEnIN, ctx)
+  }, 'praise');
+  return displayText;
 }
 
 export function mamReExplainCycle(card) {
   const angles = buildReExplainAngles(card);
   const chosen = angles[currentBubble.angleIdx % angles.length];
   currentBubble.angleIdx = (currentBubble.angleIdx + 1) % angles.length;
-  const msg = `[${chosen.angle}] ${chosen.text}`;
-  speakAsMam(msg, 'explain');
+  const displayText = `[${chosen.angle}] ${chosen.text}`;
+  speakAsMamDual({
+    displayText,
+    speakDevanagari: chosen.speakDevanagari || chosen.text,
+    speakEnIN: chosen.speakEnIN || chosen.text
+  }, 'explain');
   return chosen;
 }
 
@@ -216,10 +340,7 @@ export function startFeynmanSpeechInput(onResult, onError) {
   rec.lang = 'en-IN';
   rec.interimResults = false;
   rec.maxAlternatives = 1;
-  rec.onresult = (e) => {
-    const transcript = e.results?.[0]?.[0]?.transcript || '';
-    onResult?.(transcript);
-  };
+  rec.onresult = (e) => { onResult?.(e.results?.[0]?.[0]?.transcript || ''); };
   rec.onerror = (e) => onError?.(e.error || 'Microphone error');
   rec.start();
   return rec;

@@ -55,7 +55,7 @@ export function printChapterCheatSheet(chapterId) {
   printRoot.innerHTML = `
     <div class="print-sheet">
       <h1>${ch.unit}: ${ch.title} — One-Page A4 Spider-Web Cheat Sheet</h1>
-      <p><strong>Scope:</strong> ${ch.weightage} · ${ch.upBoardMarks} · <strong>Sources:</strong> ${ch.sourceRef}</p>
+      <p><strong>Scope:</strong> ${ch.weightage} · ${ch.upBoardMarks}</p>
       <div style="text-align:center;margin:10px 0;">${buildSpiderSVG(ch.spiderCenter || ch.shortTitle, cards)}</div>
       <h2>Master Reaction, Reagent &amp; Exception Table</h2>
       <table>

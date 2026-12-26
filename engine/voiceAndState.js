@@ -16,11 +16,14 @@ export function todayISO() {
 export function defaultState() {
   return {
     theme: 'light',
+    fontTheme: 'modern',    // 'modern' | 'soft' | 'classic' | 'system'
     examMode: 'neet',       // 'board' | 'neet'
     phase: 'neet-sprint',   // 'board-phase' | 'neet-sprint'
     mamMode: 'strict',      // 'strict' | 'didi' | 'silent'
+    mamLang: 'hi-IN',       // 'hi-IN' | 'en-IN'
     mamVoice: '',
-    mamRate: 0.96,
+    mamRate: 0.92,
+    tourSeen: false,
     xp: 0,
     streak: 1,
     lastStudyDate: todayISO(),

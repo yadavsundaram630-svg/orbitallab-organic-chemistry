@@ -17,10 +17,16 @@ import {
   speakText, stopSpeaking, todayISO
 } from './engine/voiceAndState.js';
 import {
-  onMamUpdate, setMamMode, setMamVoice, setMamRate, getAvailableIndianVoices,
-  stopMamSpeech, mamReactStrike, mamPraise, mamReExplainCycle, renderMamFloatingBar,
-  startFeynmanSpeechInput, getMamBubbleState
+  onMamUpdate, setMamMode, setMamLang, setMamVoice, setMamRate, getAvailableIndianVoices,
+  hasHindiVoicePack, stopMamSpeech, mamReactStrike, mamPraise, mamReExplainCycle,
+  renderMamFloatingBar, startFeynmanSpeechInput, getMamBubbleState, speakAsMamDual
 } from './engine/voiceMam.js';
+import {
+  LAB_PRESETS, OBSERVATION_FILTERS, getLabPresetForCard, getLabPresetById, renderLabChamberSVG
+} from './engine/labChamber.js';
+import {
+  CINEMA_MECHANISMS, renderCinemaFrameSVG, renderReactionCoordSyncSVG
+} from './engine/mechanismCinema.js';
 import {
   renderCE, renderKatexMath, hydrateSmilesElements, STEREO_3D_MODELS, mount3DMolecule,
   renderBarChartJS, fireVictoryConfetti, animateStaggerCards
@@ -95,7 +101,9 @@ function setFocusMode(isFocus) {
 function syncHeader() {
   const st = loadState();
   const validTheme = ['light', 'dark', 'sepia'].includes(st.theme) ? st.theme : 'light';
+  const validFont = ['modern', 'soft', 'classic', 'system'].includes(st.fontTheme) ? st.fontTheme : 'modern';
   document.documentElement.setAttribute('data-theme', validTheme);
+  document.documentElement.setAttribute('data-font', validFont);
   const bBtn = document.getElementById('mode-board');
   const nBtn = document.getElementById('mode-neet');
   if (bBtn && nBtn) {
@@ -116,13 +124,15 @@ function syncHeader() {
 
 function syncTagPill(tag) {
   if (tag === 'NCERT Core') return `<span class="pill pill-teal">${tag}</span>`;
-  if (tag === 'Conflict / Verify Alert') return `<span class="pill pill-rose">${tag}</span>`;
-  return `<span class="pill pill-amber">${tag}</span>`;
+  if (tag === 'Conflict / Verify Alert') return `<span class="pill pill-rose">Trap Check</span>`;
+  return `<span class="pill pill-amber">Extra Trick</span>`;
 }
 
 /* ---------- DRAWER CONTROLLERS ---------- */
+const ALL_DRAWERS = ['drawer-search', 'drawer-notes', 'drawer-edit', 'drawer-guide'];
+
 function openDrawer(id) {
-  ['drawer-search', 'drawer-notes', 'drawer-edit'].forEach((d) => {
+  ALL_DRAWERS.forEach((d) => {
     const el = document.getElementById(d);
     if (el) el.hidden = d !== id;
   });
@@ -136,11 +146,109 @@ function openDrawer(id) {
 }
 
 function closeDrawers() {
-  ['drawer-search', 'drawer-notes', 'drawer-edit'].forEach((d) => {
+  ALL_DRAWERS.forEach((d) => {
     const el = document.getElementById(d);
     if (el) el.hidden = true;
   });
   backdrop.hidden = true;
+}
+
+function openGuideDrawer() {
+  document.getElementById('guide-drawer-body').innerHTML = `
+    <div class="guide-section">
+      <h3>Roz 20 Minute Kaise Padhein? (Daily Formula)</h3>
+      <ul>
+        <li><strong>0–5 min:</strong> Home par <strong>Daily 5-Min Warmup</strong> button dabao — weak + trap + named reaction auto mix milega.</li>
+        <li><strong>5–12 min:</strong> Ek chapter kholo, <strong>Auto-Story Mode</strong> chalao ya <strong>Mechanism Cinema</strong> mein animated arrows dekho.</li>
+        <li><strong>12–17 min:</strong> <strong>SM-2 Mistake Vault</strong> ke due cards aur <strong>Observation Se Pehchano</strong> lab tests revise karo.</li>
+        <li><strong>17–20 min:</strong> <strong>3-Min Boss Rush</strong> ya <strong>Feynman</strong> mein ek topic bol ke lock karo!</li>
+      </ul>
+    </div>
+    <div class="guide-section">
+      <h3>Top Bar Buttons Ka Kaam</h3>
+      <ul>
+        <li><strong>Board / NEET:</strong> Board mode mein written conditions &amp; rubrics; NEET mode mein +4/−1, timer ring &amp; trap alerts.</li>
+        <li><strong>NEET Sprint / Board Phase:</strong> Home order aur priority switch karta hai.</li>
+        <li><strong>Ma’am Voice Mode:</strong> <em>Strict Ma’am</em> (halki caring daant + hints), <em>Friendly Didi</em>, ya <em>Silent Mode</em> (sirf animated text bubble).</li>
+        <li><strong>Theme Icon:</strong> Tap karke 3 themes ghumao — <em>Lab Paper</em>, <em>Midnight Slate</em>, aur <em>Warm Sepia Book</em>.</li>
+        <li><strong>XP | Streak Badge:</strong> Click karke Font Switcher, Voice Language (<code>hi-IN</code>/<code>en-IN</code>), Analytics aur JSON Backup kholo.</li>
+      </ul>
+    </div>
+    <div class="guide-section">
+      <h3>Lab Chamber, Observation Filter &amp; Cinema</h3>
+      <ul>
+        <li><strong>Lab Chamber:</strong> Har test/reaction mein asli color change, rising gas bubbles (<code>↑</code>), settling ppt (<code>↓</code>) aur smell/temp chips dikhte hain.</li>
+        <li><strong>Observation Se Pehchano:</strong> Chip dabao (e.g. <em>Yellow ppt</em> ya <em>Silver Mirror</em>) — saare matching tests ek jagah milenge!</li>
+        <li><strong>Mechanism Cinema:</strong> Play/Pause, 0.5×–2× speed aur draggable scrubber se electron dots aur rearrangement jump dekho.</li>
+        <li><strong>Reaction Coord Sync &amp; Swipe Reveal:</strong> Simulators mein slider ghumao aur Before → After wipe karke yaad karo.</li>
+      </ul>
+    </div>
+    <div class="guide-section">
+      <h3>Keyboard Shortcuts &amp; Mobile Touch</h3>
+      <ul>
+        <li><code>1–4</code> Options select karo &nbsp;|&nbsp; <code>H</code> Hint lo &nbsp;|&nbsp; <code>R</code> Ma’am Phir Se Samjhao</li>
+        <li><code>F</code> Reagent Fork &nbsp;|&nbsp; <code>E</code> Energy/Stereo &nbsp;|&nbsp; <code>S</code> Reveal &nbsp;|&nbsp; <code>N</code> Next</li>
+        <li><code>B</code> Board/NEET toggle &nbsp;|&nbsp; <code>/</code> Global Reagent Search &nbsp;|&nbsp; <code>Esc</code> Drawer band</li>
+        <li>Mobile par horizontal Quest Path swipe karo aur saare buttons comfortable tap-size mein hain.</li>
+      </ul>
+    </div>
+    <div class="guide-section">
+      <h3>Offline Install &amp; Backup</h3>
+      <ul>
+        <li><strong>Chrome / Edge:</strong> Address bar ya menu mein <strong>Install App / Add to Home Screen</strong> dabao — bina internet chalega!</li>
+        <li><strong>JSON Backup:</strong> XP badge → Settings → <strong>Export JSON Backup</strong> dabake apna progress save rakho.</li>
+      </ul>
+    </div>
+    <div class="guide-section">
+      <h3>Galti Lage Ya Apni Trick Add Karni Ho?</h3>
+      <ul>
+        <li>Kisi bhi reaction card ya quiz ke bottom dock mein <strong>Edit</strong> dabao. Apni Hinglish trick, correction ya personal note save karo — ye sirf aapke browser mein saved rehta hai!</li>
+      </ul>
+    </div>
+    <button class="btn btn-sm btn-primary btn-block" id="btn-replay-tour">4-Step Tour Dobara Dekho</button>
+  `;
+  document.getElementById('btn-replay-tour').onclick = () => {
+    closeDrawers();
+    showTour(0);
+  };
+  openDrawer('drawer-guide');
+}
+
+const TOUR_STEPS = [
+  { title: 'OrbitalLab mein swagat hai!', body: 'Ab koi clutter nahi — sirf shaant, saaf Organic Chemistry study space. Upar se kabhi bhi Board / NEET, Theme aur Ma’am Voice mode badal sakte ho.' },
+  { title: 'Lab Chamber & Mechanism Cinema', body: 'Har reaction ke saath animated beaker/flask mein asli color change, gas bubbles (↑), ppt (↓) aur glowing electrons wala step-by-step Mechanism Cinema milega.' },
+  { title: 'Strict Desi Ma’am Voice Coach', body: 'Galat jawab par direct spoiler nahi — pehle Hint 1, phir Hint 2, aur 3rd try par aasaan Hinglish samjhai! Kabhi bhi "R" dabao "Phir Se Samjhao" ke liye.' },
+  { title: 'Hamesha Help Ready (? Guide)', body: 'Top bar mein ? Guide button se kabhi bhi Hinglish User Manual kholo, aur XP badge se Font Switcher + JSON Backup chalao. Chalo shuru karte hain!' }
+];
+
+function showTour(startIdx = 0) {
+  let idx = startIdx;
+  const modal = document.getElementById('tour-modal');
+  const draw = () => {
+    const s = TOUR_STEPS[idx];
+    document.getElementById('tour-step-pill').textContent = `Step ${idx + 1} of ${TOUR_STEPS.length}`;
+    document.getElementById('tour-title').textContent = s.title;
+    document.getElementById('tour-body').textContent = s.body;
+    document.getElementById('tour-next').textContent = idx + 1 >= TOUR_STEPS.length ? 'Shuru Karein!' : 'Aage Badho';
+    modal.hidden = false;
+  };
+  const closeTour = () => {
+    modal.hidden = true;
+    const st = loadState();
+    st.tourSeen = true;
+    saveState(st);
+  };
+  document.getElementById('tour-skip').onclick = closeTour;
+  document.getElementById('tour-next').onclick = () => {
+    if (idx + 1 >= TOUR_STEPS.length) closeTour();
+    else { idx++; draw(); }
+  };
+  draw();
+}
+
+function maybeShowFirstVisitTour() {
+  const st = loadState();
+  if (!st.tourSeen) setTimeout(() => showTour(0), 500);
 }
 
 function renderSearchQuickChips() {
@@ -198,26 +306,26 @@ function openNotesDrawer(cardId = null, chapterId = null) {
     if (card) {
       title.textContent = card.name;
       body.innerHTML = `
-        <div class="rxn-meta" style="margin-bottom:12px;">${syncTagPill(card.syncTag)}<span class="citation">${card.citation}</span></div>
-        <div class="sub-card" style="margin-bottom:10px;">
+        <div class="rxn-meta" style="margin-bottom:14px;">${syncTagPill(card.syncTag)}</div>
+        <div class="sub-card" style="margin-bottom:12px;">
           <div class="tiny" style="text-transform:uppercase;font-weight:700;color:var(--teal);">1 · Golden Key Points</div>
-          <p class="small" style="margin-top:4px;"><strong>${card.substrate}</strong> —[${card.reagent}]→ <strong>${card.product}</strong></p>
-          <p class="small muted" style="margin-top:5px;">${card.mechanism}</p>
+          <p class="small" style="margin-top:6px;"><strong>${card.substrate}</strong> —[${card.reagent}]→ <strong>${card.product}</strong></p>
+          <p class="small muted prose-block" style="margin-top:6px;">${card.mechanism}</p>
         </div>
-        <div class="sub-card" style="margin-bottom:10px;background:var(--amber-soft);border-color:transparent;">
+        <div class="sub-card" style="margin-bottom:12px;background:var(--amber-soft);border-color:transparent;">
           <div class="tiny" style="font-weight:700;color:var(--amber);">2 · Hinglish Story &amp; Bawaal Trick</div>
-          <p class="small" style="margin-top:3px;">${card.trick}</p>
-          <button class="btn btn-sm" id="btn-drawer-reexplain" style="margin-top:8px;">Ma’am, Phir Se Samjhao</button>
+          <p class="small" style="margin-top:4px;">${card.trick}</p>
+          <button class="btn btn-sm" id="btn-drawer-reexplain" style="margin-top:10px;">Ma’am, Phir Se Samjhao</button>
         </div>
-        ${card.trap ? `<div class="sub-card" style="margin-bottom:10px;background:var(--rose-soft);border-color:transparent;">
-          <div class="tiny" style="font-weight:700;color:var(--rose);">3 · NCERT Exception / Trap Alert</div>
-          <p class="small" style="margin-top:3px;">${card.trap}</p>
-        </div>` : `<div class="sub-card" style="margin-bottom:10px;">
+        ${card.trap ? `<div class="sub-card" style="margin-bottom:12px;background:var(--rose-soft);border-color:transparent;">
+          <div class="tiny" style="font-weight:700;color:var(--rose);">3 · Exception / Trap Alert</div>
+          <p class="small" style="margin-top:4px;">${card.trap}</p>
+        </div>` : `<div class="sub-card" style="margin-bottom:12px;">
           <div class="tiny muted" style="font-weight:700;">3 · Exam Check</div>
-          <p class="small">${card.condition || 'Standard NCERT condition — verify medium & temperature.'}</p>
+          <p class="small">${card.condition || 'Standard condition — verify medium & temperature.'}</p>
         </div>`}
-        ${card.customNote ? `<div class="sub-card" style="margin-bottom:10px;">
-          <div class="tiny muted">My Personal Note Override</div>
+        ${card.customNote ? `<div class="sub-card" style="margin-bottom:12px;">
+          <div class="tiny muted">My Personal Note</div>
           <p class="small">${card.customNote}</p>
         </div>` : ''}
         <button class="btn btn-primary btn-block" id="btn-drawer-to-edit">Edit / Add Personal Note</button>
@@ -229,28 +337,17 @@ function openNotesDrawer(cardId = null, chapterId = null) {
     }
   }
 
-  title.textContent = 'Dual-Brain Sync & Source Coverage';
+  title.textContent = 'Key Exceptions & Trap Alerts';
   const alerts = chapterId ? NOTES_VS_NCERT_ALERTS.filter((a) => a.chapter === chapterId) : NOTES_VS_NCERT_ALERTS;
   body.innerHTML = `
-    <p class="small muted" style="margin-bottom:12px;">Side-by-side comparison of OCR fixes &amp; discrepancies across your Drive PDFs vs NCERT (default exam key = NCERT).</p>
+    <p class="small muted prose-block" style="margin-bottom:14px;">High-yield wording checks and common reaction exceptions — default exam rule highlighted in teal.</p>
     ${(alerts.length ? alerts : NOTES_VS_NCERT_ALERTS).map((a) => `
-      <div class="sub-card" style="margin-bottom:10px;">
+      <div class="sub-card" style="margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:6px;">
           <strong class="small">${a.topic}</strong>
-          <span class="pill pill-rose">Verify</span>
+          <span class="pill pill-rose">Trap</span>
         </div>
-        <div class="tiny"><strong>NCERT:</strong> ${a.ncertWording}</div>
-        <div class="tiny" style="margin-top:4px;"><strong>Class Notes PDF:</strong> ${a.notesWording}</div>
-        <div class="tiny" style="margin-top:6px;color:var(--teal);"><strong>Exam Key:</strong> ${a.examKey}</div>
-        <div class="citation" style="margin-top:4px;">${a.source}</div>
-      </div>
-    `).join('')}
-    <h3 style="font-size:14.5px;margin:16px 0 8px;">Source Coverage Audit (Units 13–20)</h3>
-    ${SOURCE_COVERAGE_REPORT.map((s) => `
-      <div class="sub-card" style="margin-bottom:8px;">
-        <div style="display:flex;justify-content:space-between;gap:6px;"><strong class="tiny">${s.unit}</strong><span class="pill ${s.status.includes('FULL') || s.status.includes('CONFIRMED') ? 'pill-green' : 'pill-amber'}">${s.status}</span></div>
-        <div class="tiny muted" style="margin-top:3px;">${s.source}</div>
-        <div class="tiny" style="margin-top:3px;">${s.needUpload}</div>
+        <div class="small" style="margin-top:4px;">${a.examKey}</div>
       </div>
     `).join('')}
   `;
@@ -301,11 +398,16 @@ function openEditDrawer(cardId) {
 
 /* ---------- ROUTER ---------- */
 let routeParam = null;
+let cinemaTimer = null;
+let storyTimer = null;
+
 function navigate(route, param = null) {
   stopSpeaking();
   stopMamSpeech();
   if (rushTimer) { clearInterval(rushTimer); rushTimer = null; }
   if (focusTimer) { clearInterval(focusTimer); focusTimer = null; }
+  if (cinemaTimer) { clearInterval(cinemaTimer); cinemaTimer = null; }
+  if (storyTimer) { clearInterval(storyTimer); storyTimer = null; }
   currentRoute = route;
   routeParam = param;
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -313,12 +415,14 @@ function navigate(route, param = null) {
 }
 
 function renderCurrent() {
-  const focusRoutes = ['quiz', 'warmup', 'mock', 'rush', 'wordswap', 'quest-level1', 'quest-level2', 'quest-level3', 'quest-level4', 'quest-level5', 'quest-level6', 'voice', 'retro', 'twins', 'quant', 'feynman'];
+  const focusRoutes = ['quiz', 'warmup', 'mock', 'rush', 'wordswap', 'quest-level1', 'quest-level2', 'quest-level3', 'quest-level4', 'quest-level5', 'quest-level6', 'voice', 'retro', 'twins', 'quant', 'feynman', 'story'];
   setFocusMode(focusRoutes.includes(currentRoute));
 
   switch (currentRoute) {
     case 'home': return renderHome();
     case 'chapter': return renderChapter(routeParam);
+    case 'story': return renderChapterStory(routeParam);
+    case 'observations': return renderObservationFilter();
     case 'quiz': return renderFocusQuiz();
     case 'warmup': return renderWarmup();
     case 'quest-level1': return renderLevel1IUPAC();
@@ -347,7 +451,7 @@ function renderCurrent() {
 }
 
 /* =====================================================================
-   1. HOME DASHBOARD
+   1. HOME DASHBOARD (Calm, Airy & Decluttered)
    ===================================================================== */
 function renderHome() {
   const st = loadState();
@@ -358,10 +462,7 @@ function renderHome() {
   const allCards = getAllCards();
   const overallMastery = Math.round(allCards.reduce((a, c) => a + (st.mastery[c.id] || 0), 0) / Math.max(1, allCards.length));
 
-  const sortedChapters = [...CHAPTERS].sort((a, b) => {
-    if (isBoard) return (b.classLevel - a.classLevel);
-    return 0;
-  });
+  const sortedChapters = [...CHAPTERS].sort((a, b) => (isBoard ? b.classLevel - a.classLevel : 0));
 
   root.innerHTML = `
     <!-- Horizontal Quest Path Strip -->
@@ -378,13 +479,12 @@ function renderHome() {
     <!-- Prominent Single Hero Warmup Banner -->
     <section class="hero-bar">
       <div class="hero-copy">
-        <h1>${isBoard ? 'UP Board Phase · Subjective &amp; Named Mastery' : 'NEET Sprint Phase · Traps, POC &amp; Speed Drills'}</h1>
-        <p>${SYLLABUS_META.session} · Complete Class 11–12 Organic Chemistry synced with your <code>neet 2027</code> Drive PDFs &amp; NCERT.</p>
+        <h1>${isBoard ? 'UP Board Phase · Subjective &amp; Named Mastery' : 'NEET Sprint Phase · Calm, Focused Revision'}</h1>
+        <p class="prose-block">Daily 20-minute Organic Chemistry flow — animated Lab Chambers, Mechanism Cinema, and smart spaced repetition.</p>
         <div class="hero-meta">
-          <span class="pill pill-teal">Overall Mastery: ${overallMastery}%</span>
-          <span class="pill ${dueCount ? 'pill-rose trap-pulse' : 'pill-green'}">${dueCount} SM-2 Due</span>
-          <span class="pill pill-neutral">Matrix: ${doneMatrix}/${totalMatrix}</span>
-          <span class="pill pill-amber">${NOTES_VS_NCERT_ALERTS.length} Notes↔NCERT Alerts</span>
+          <span class="pill pill-teal">Mastery ${overallMastery}%</span>
+          <span class="pill ${dueCount ? 'pill-rose trap-pulse' : 'pill-green'}">${dueCount} Due</span>
+          <span class="pill pill-neutral">Matrix ${doneMatrix}/${totalMatrix}</span>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;min-width:210px;">
@@ -394,41 +494,27 @@ function renderHome() {
         </button>
         <button class="btn btn-sm" id="btn-open-alerts">
           ${icon('alert', 'icon-xs')}
-          <span>View Notes ↔ NCERT Sync</span>
+          <span>Key Traps &amp; Exceptions</span>
         </button>
       </div>
     </section>
 
-    <!-- Clean 2-Column Chapter Card Grid -->
+    <!-- Clean 4-Element Chapter Card Grid -->
     <div class="section-head">
-      <h2>Full-Syllabus Chapters (Units 13–20)</h2>
-      <span>${allCards.length} structured reactions &amp; concepts · Deleted chapters excluded</span>
+      <h2>Chapters (Units 13–20)</h2>
+      <span>${allCards.length} concepts · Tap any chapter to explore</span>
     </div>
     <div class="chapter-grid">
       ${sortedChapters.map((ch) => {
         const chCards = getCardsByChapter(ch.id);
         const pct = getChapterMastery(chCards);
-        const conflictCount = chCards.filter((c) => c.syncTag === 'Conflict / Verify Alert').length;
-        const extraCount = chCards.filter((c) => c.syncTag === 'Notes Extra / Trick').length;
+        const chDue = chCards.filter((c) => st.sm2[c.id] && st.sm2[c.id].due <= todayISO()).length;
         return `
           <article class="chapter-card">
-            <div class="ch-top">
-              <div>
-                <div class="ch-unit">${ch.unit} · Class ${ch.classLevel}</div>
-                <h3 class="ch-title">${ch.title}</h3>
-              </div>
-              <span class="pill pill-neutral mono">${pct}%</span>
-            </div>
-            <p class="ch-desc">${ch.description}</p>
+            <h3 class="ch-title">${ch.title}</h3>
             <div class="progress-track"><div class="progress-fill ${pct >= 80 ? 'green' : ''}" style="width:${pct}%;"></div></div>
-            <div class="ch-badges">
-              <span class="pill pill-teal">${chCards.length} cards</span>
-              <span class="pill pill-neutral">${st.examMode === 'board' ? ch.upBoardMarks : ch.weightage}</span>
-              ${extraCount ? `<span class="pill pill-amber">${extraCount} Notes+</span>` : ''}
-              ${conflictCount ? `<span class="pill pill-rose">${conflictCount} Verify</span>` : ''}
-            </div>
             <div class="ch-foot">
-              <span class="citation">${ch.sourceRef.split('·')[0].trim()}</span>
+              <span class="small muted mono">${pct}% · ${chDue ? `${chDue} due` : `${chCards.length} cards`}</span>
               <button class="btn btn-sm btn-primary" data-open-chapter="${ch.id}">Open</button>
             </div>
           </article>
@@ -438,27 +524,28 @@ function renderHome() {
 
     <!-- Clean Quick-Launch Tool Bar -->
     <div class="section-head">
-      <h2>Labs, Simulators &amp; Exam Tools</h2>
-      <span>100% offline · zero API cost</span>
+      <h2>Interactive Labs &amp; Practice</h2>
+      <span>Zero clutter · 100% offline</span>
     </div>
     <div class="tool-grid">
-      <button class="tool-tile" data-route="simulators">${icon('activity', 'icon-md tool-icon')}<strong>6 Concept Simulators</strong><span>Ea curves, Forks, Glow, Stereo, Sliders</span></button>
-      <button class="tool-tile" data-route="matrix">${icon('grid', 'icon-md tool-icon')}<strong>Conversion Matrix</strong><span>9×9 Battleship functional group grid</span></button>
+      <button class="tool-tile" data-route="quest-level3">${icon('activity', 'icon-md tool-icon')}<strong>Mechanism Cinema</strong><span>18 animated step-by-step mechanisms</span></button>
+      <button class="tool-tile" data-route="observations">${icon('flask', 'icon-md tool-icon')}<strong>Observation Se Pehchano</strong><span>Filter tests by ppt, color, gas &amp; smell</span></button>
+      <button class="tool-tile" data-route="simulators">${icon('sliders', 'icon-md tool-icon')}<strong>Simulators &amp; 3D Lab</strong><span>Ea sync, Forks, Glow, 3D Flip &amp; Swipe</span></button>
+      <button class="tool-tile" data-route="matrix">${icon('grid', 'icon-md tool-icon')}<strong>Conversion Matrix</strong><span>9×9 shortest-path battleship grid</span></button>
       <button class="tool-tile" data-route="retro">${icon('repeat', 'icon-md tool-icon')}<strong>Retrosynthesis Lab</strong><span>Reverse-engineer Target ← Start</span></button>
-      <button class="tool-tile" data-route="twins">${icon('split', 'icon-md tool-icon')}<strong>Twin Names Duel</strong><span>Clemmensen vs WKR, Sandmeyer vs Gattermann</span></button>
-      <button class="tool-tile" data-route="wordswap">${icon('alert', 'icon-md tool-icon')}<strong>NCERT Word-Swap</strong><span>16 high-yield flipped-word trap drills</span></button>
+      <button class="tool-tile" data-route="twins">${icon('split', 'icon-md tool-icon')}<strong>Twin Names Duel</strong><span>Side-by-side confused reaction pairs</span></button>
+      <button class="tool-tile" data-route="wordswap">${icon('alert', 'icon-md tool-icon')}<strong>Word-Swap Traps</strong><span>Spot the 1 flipped exam word</span></button>
       <button class="tool-tile" data-route="quant">${icon('calc', 'icon-md tool-icon')}<strong>Quant &amp; Isomer Math</strong><span>DU, 2ⁿ/meso, Dumas, Kjeldahl, Carius</span></button>
       <button class="tool-tile" data-route="canvas">${icon('pen', 'icon-md tool-icon')}<strong>Skeletal Canvas</strong><span>Snap-to-grid SVG molecule builder</span></button>
       <button class="tool-tile" data-route="mock">${icon('target', 'icon-md tool-icon')}<strong>45-Q Hard Mock</strong><span>+4/−1, confidence tags &amp; blind-spots</span></button>
       <button class="tool-tile" data-route="rush" data-param="reagents">${icon('clock', 'icon-md tool-icon')}<strong>3-Min Boss Rush</strong><span>20 Reagents · 15 Tests · 10 Traps</span></button>
-      <button class="tool-tile" data-route="vault">${icon('layers', 'icon-md tool-icon')}<strong>SM-2 Mistake Vault</strong><span>${dueCount} cards scheduled today</span></button>
-      <button class="tool-tile" data-route="rubrics">${icon('book', 'icon-md tool-icon')}<strong>5-Mark Board Rubrics</strong><span>Step-wise UP Board marking checklists</span></button>
+      <button class="tool-tile" data-route="vault">${icon('layers', 'icon-md tool-icon')}<strong>SM-2 Mistake Vault</strong><span>${dueCount} cards due for review</span></button>
+      <button class="tool-tile" data-route="rubrics">${icon('book', 'icon-md tool-icon')}<strong>5-Mark Board Rubrics</strong><span>Step-wise marking checklists</span></button>
       <button class="tool-tile" data-route="print">${icon('printer', 'icon-md tool-icon')}<strong>A4 Print Sheets</strong><span>Spider-Web Cheat Sheets &amp; Mock PDF</span></button>
-      <button class="tool-tile" data-route="voice">${icon('mic', 'icon-md tool-icon')}<strong>Voice Audio Recall</strong><span>Eyes-free Web Speech revision</span></button>
-      <button class="tool-tile" data-route="feynman">${icon('lightbulb', 'icon-md tool-icon')}<strong>Feynman: Teacher Ban Jao</strong><span>Explain "why?" aloud; Ma’am checks keywords</span></button>
+      <button class="tool-tile" data-route="voice">${icon('mic', 'icon-md tool-icon')}<strong>Voice Audio Recall</strong><span>Hands-free spoken flashcards</span></button>
+      <button class="tool-tile" data-route="feynman">${icon('lightbulb', 'icon-md tool-icon')}<strong>Feynman: Teacher Ban Jao</strong><span>Explain "why?" aloud to Ma’am</span></button>
       <button class="tool-tile" data-route="quest-level4">${icon('flask', 'icon-md tool-icon')}<strong>POC Detective Lab</strong><span>Test-tube unknowns &amp; turbidity</span></button>
-      <button class="tool-tile" data-route="quest-level2">${icon('zap', 'icon-md tool-icon')}<strong>Stability Battle</strong><span>Rank acids, bases, C⁺, C⁻ &amp; alkenes</span></button>
-      <button class="tool-tile" data-route="stats">${icon('download', 'icon-md tool-icon')}<strong>Backup &amp; Ma’am Settings</strong><span>Voice picker, Source audit &amp; JSON backup</span></button>
+      <button class="tool-tile" data-route="stats">${icon('download', 'icon-md tool-icon')}<strong>Settings &amp; Backup</strong><span>Fonts, Ma’am voice &amp; JSON export</span></button>
     </div>
   `;
 
@@ -477,80 +564,212 @@ function renderChapter(chapterId) {
   const cards = getCardsByChapter(ch.id);
   const st = loadState();
   let filter = 'all';
+  const cardTabs = {};
 
   const draw = () => {
     const shown = filter === 'all' ? cards : cards.filter((c) => c.syncTag === filter);
     root.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
         <button class="btn btn-sm" id="btn-back">${icon('arrowLeft', 'icon-xs')} Home</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-sm" id="btn-ch-alerts">${icon('alert', 'icon-xs')} Sync Alerts</button>
-          <button class="btn btn-sm" id="btn-ch-print">${icon('printer', 'icon-xs')} A4 Spider-Web</button>
-          <button class="btn btn-sm btn-primary" id="btn-ch-quiz">${icon('zap', 'icon-xs')} Drill Chapter (${cards.length})</button>
+          <button class="btn btn-sm" id="btn-ch-story">${icon('activity', 'icon-xs')} Auto-Story Mode</button>
+          <button class="btn btn-sm" id="btn-ch-print">${icon('printer', 'icon-xs')} Print Sheet</button>
+          <button class="btn btn-sm btn-primary" id="btn-ch-quiz">${icon('zap', 'icon-xs')} Practice (${cards.length})</button>
         </div>
       </div>
 
-      <section class="card" style="margin-bottom:16px;">
-        <div class="ch-unit">${ch.unit} · Class ${ch.classLevel} · ${st.examMode === 'board' ? ch.upBoardMarks : ch.weightage}</div>
-        <h1 style="font-size:22px;margin:4px 0 6px;">${ch.title}</h1>
-        <p class="muted small">${ch.description}</p>
-        <div class="citation" style="margin-top:8px;">Source: ${ch.sourceRef}</div>
-        <div class="ch-badges" style="margin-top:12px;">
-          ${ch.keyTopics.map((t) => `<span class="pill pill-neutral">${t}</span>`).join('')}
-        </div>
+      <section class="card" style="margin-bottom:18px;">
+        <div class="ch-unit">${ch.unit} · Class ${ch.classLevel}</div>
+        <h1 style="font-size:24px;margin:4px 0 8px;">${ch.title}</h1>
+        <p class="muted prose-block">${ch.description}</p>
       </section>
 
-      <div class="chip-row">
-        ${['all', 'NCERT Core', 'Notes Extra / Trick', 'Conflict / Verify Alert'].map((f) => `
-          <button class="chip ${filter === f ? 'active' : ''}" data-filter="${f}">${f === 'all' ? `All (${cards.length})` : f}</button>
+      <div class="chip-row" style="margin-bottom:16px;">
+        ${[['all', `All (${cards.length})`], ['NCERT Core', 'Core'], ['Notes Extra / Trick', 'Extra Trick'], ['Conflict / Verify Alert', 'Trap Check']].map(([val, lbl]) => `
+          <button class="chip ${filter === val ? 'active' : ''}" data-filter="${val}">${lbl}</button>
         `).join('')}
       </div>
 
-      <div class="rxn-list">
-        ${shown.map((c) => `
-          <article class="rxn-card">
-            <div class="rxn-head">
-              <div>
-                <h3 style="font-size:16px;">${c.name} ${c.isOverridden ? '<span class="pill pill-teal">Edited</span>' : ''}</h3>
-                <span class="citation">${c.citation}</span>
-              </div>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                ${syncTagPill(c.syncTag)}
+      <div class="rxn-list" style="gap:16px;">
+        ${shown.map((c) => {
+          const tab = cardTabs[c.id] || 'overview';
+          const preset = getLabPresetForCard(c);
+          const panelHtml = tab === 'mechanism'
+            ? `<p class="small prose-block muted">${c.mechanism}</p>`
+            : tab === 'trap'
+              ? `<div class="feedback-box ${c.trap ? 'error' : 'hint'}" style="margin-top:0;"><p class="small"><strong>Bawaal Trick:</strong> ${c.trick}</p>${c.trap ? `<p class="small" style="margin-top:6px;"><strong>Trap Alert:</strong> ${c.trap}</p>` : ''}</div>`
+              : tab === 'notes'
+                ? `<p class="small muted prose-block">${c.customNote || 'No personal note added yet — click Edit below to add your own trick or reminder.'}</p>`
+                : `<div class="rxn-eq" style="margin:0;">
+                     <strong>${c.substrate}</strong>
+                     <div style="color:var(--teal);font-weight:700;margin:6px 0;">—[${c.reagent}]→</div>
+                     <strong>${c.product}</strong>
+                     ${c.condition ? `<div class="tiny muted" style="margin-top:6px;">Condition: ${c.condition}</div>` : ''}
+                   </div>`;
+          return `
+            <article class="rxn-card">
+              <div class="rxn-head">
+                <h3 style="font-size:17px;">${c.name} ${c.isOverridden ? '<span class="pill pill-teal">Edited</span>' : ''}</h3>
                 <span class="pill pill-neutral mono">${st.mastery[c.id] || 0}%</span>
               </div>
-            </div>
-            <div class="rxn-eq">
-              <strong>${c.substrate}</strong>
-              <span style="color:var(--teal);font-weight:700;margin:0 8px;">—[${c.reagent}]→</span>
-              <strong>${c.product}</strong>
-              ${c.condition ? `<div class="tiny muted" style="margin-top:4px;">Condition: ${c.condition}</div>` : ''}
-            </div>
-            <p class="small muted">${c.mechanism}</p>
-            ${c.trap ? `<div class="feedback-box error" style="margin-top:10px;padding:9px 12px;"><strong>${icon('alert', 'icon-xs')} Trap:</strong> ${c.trap}</div>` : ''}
-            <div class="rxn-meta" style="justify-content:space-between;">
-              <span class="tiny" style="color:var(--amber);"><strong>Trick:</strong> ${c.trick}</span>
-              <div style="display:flex;gap:6px;">
+
+              <div class="rxn-stage">
+                <div>
+                  <div class="u-tabs" role="tablist">
+                    ${[['overview', 'Overview'], ['mechanism', 'Mechanism'], ['trap', 'Trap & Trick'], ['notes', 'My Note']].map(([tk, tl]) => `
+                      <button class="u-tab ${tab === tk ? 'active' : ''}" data-ctab="${c.id}:${tk}" role="tab">${tl}</button>
+                    `).join('')}
+                  </div>
+                  ${panelHtml}
+                </div>
+                <div>${renderLabChamberSVG(preset, { compact: true, showMeta: false })}</div>
+              </div>
+
+              <div class="rxn-meta" style="justify-content:flex-end;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
                 <button class="btn btn-sm btn-ghost" data-speak="${c.id}">${icon('mic', 'icon-xs')} Speak</button>
-                <button class="btn btn-sm btn-ghost" data-note="${c.id}">${icon('book', 'icon-xs')} Notes</button>
+                <button class="btn btn-sm btn-ghost" data-note="${c.id}">${icon('book', 'icon-xs')} 3-Layer Card</button>
                 <button class="btn btn-sm btn-ghost" data-edit="${c.id}">${icon('edit', 'icon-xs')} Edit</button>
               </div>
-            </div>
-          </article>
-        `).join('')}
+            </article>
+          `;
+        }).join('')}
       </div>
     `;
 
     document.getElementById('btn-back').onclick = () => navigate('home');
-    document.getElementById('btn-ch-alerts').onclick = () => openNotesDrawer(null, ch.id);
+    document.getElementById('btn-ch-story').onclick = () => navigate('story', ch.id);
     document.getElementById('btn-ch-print').onclick = () => printChapterCheatSheet(ch.id);
     document.getElementById('btn-ch-quiz').onclick = () => startQuizSession(cards.map((c) => buildQuestionFromCard(c, 'auto')), ch.title);
     root.querySelectorAll('[data-filter]').forEach((b) => b.onclick = () => { filter = b.dataset.filter; draw(); });
+    root.querySelectorAll('[data-ctab]').forEach((b) => b.onclick = () => {
+      const [cid, t] = b.dataset.ctab.split(':');
+      cardTabs[cid] = t;
+      draw();
+    });
     root.querySelectorAll('[data-note]').forEach((b) => b.onclick = () => openNotesDrawer(b.dataset.note));
     root.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => openEditDrawer(b.dataset.edit));
     root.querySelectorAll('[data-speak]').forEach((b) => b.onclick = () => {
       const card = cards.find((x) => x.id === b.dataset.speak);
-      if (card) speakText(`${card.name}. ${card.substrate} with ${card.reagent} gives ${card.product}. Trick: ${card.trick}`);
+      if (card) speakAsMamDual({
+        displayText: `${card.name}: ${card.substrate} with ${card.reagent} gives ${card.product}. ${card.trick}`,
+        speakDevanagari: `${card.name}. ${card.substrate} और ${card.reagent} से मिलता है ${card.product}. trick है, ${card.trick}`,
+        speakEnIN: `${card.name}. ${card.substrate} reacts with ${card.reagent} to give ${card.product}. Trick: ${card.trick}`
+      }, 'explain');
     });
+  };
+  draw();
+}
+
+/* ---------- BONUS: CHAPTER AUTO-STORY MODE (GUIDED TOUR) ---------- */
+function renderChapterStory(chapterId) {
+  const ch = CHAPTERS.find((c) => c.id === chapterId) || CHAPTERS[0];
+  const cards = getCardsByChapter(ch.id);
+  let idx = 0;
+  let playing = false;
+  let narrate = true;
+
+  const stopAuto = () => { if (storyTimer) { clearInterval(storyTimer); storyTimer = null; } playing = false; };
+  const narrateCurrent = () => {
+    if (!narrate) return;
+    const c = cards[idx];
+    speakAsMamDual({
+      displayText: `${c.name}: ${c.trick}`,
+      speakDevanagari: `${c.name}. ${c.substrate} और ${c.reagent} से बनता है ${c.product}. trick है, ${c.trick}`,
+      speakEnIN: `${c.name}. ${c.substrate} with ${c.reagent} gives ${c.product}. ${c.trick}`
+    }, 'explain');
+  };
+
+  const draw = () => {
+    const c = cards[idx];
+    const preset = getLabPresetForCard(c);
+    const pct = Math.round(((idx + 1) / cards.length) * 100);
+    root.innerHTML = `
+      <div class="focus-card">
+        <div class="focus-header">
+          <button class="btn btn-sm btn-ghost" id="stry-back">${icon('arrowLeft', 'icon-xs')} Back to Chapter</button>
+          <span class="pill pill-teal">Auto-Story · ${idx + 1}/${cards.length}</span>
+        </div>
+        <div class="story-progress"><div style="width:${pct}%;"></div></div>
+        <h2 style="font-size:21px;margin-bottom:12px;">${c.name}</h2>
+        <div class="rxn-stage">
+          <div>
+            <div class="rxn-eq" style="margin:0 0 12px;">
+              <strong>${c.substrate}</strong>
+              <div style="color:var(--teal);font-weight:700;margin:6px 0;">—[${c.reagent}]→</div>
+              <strong>${c.product}</strong>
+            </div>
+            <p class="small prose-block muted">${c.mechanism}</p>
+            <div class="feedback-box hint" style="margin-top:12px;"><p class="small"><strong>Bawaal Trick:</strong> ${c.trick}</p></div>
+          </div>
+          ${renderLabChamberSVG(preset, { compact: false, showMeta: true })}
+        </div>
+        ${renderMamFloatingBar()}
+        <div class="cinema-controls">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm" id="stry-prev" ${idx === 0 ? 'disabled' : ''}>Prev</button>
+            <button class="btn btn-sm btn-primary" id="stry-play">${playing ? 'Pause Story' : 'Play Story'}</button>
+            <button class="btn btn-sm" id="stry-next">${idx + 1 >= cards.length ? 'Restart' : 'Next'}</button>
+          </div>
+          <label class="small" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="stry-narrate" ${narrate ? 'checked' : ''} /> Ma’am Voice
+          </label>
+        </div>
+      </div>
+    `;
+    document.getElementById('stry-back').onclick = () => { stopAuto(); navigate('chapter', ch.id); };
+    document.getElementById('stry-prev').onclick = () => { stopAuto(); idx = Math.max(0, idx - 1); draw(); narrateCurrent(); };
+    document.getElementById('stry-next').onclick = () => { stopAuto(); idx = (idx + 1) % cards.length; draw(); narrateCurrent(); };
+    document.getElementById('stry-narrate').onchange = (e) => { narrate = e.target.checked; if (!narrate) stopMamSpeech(); };
+    document.getElementById('mam-mute')?.addEventListener('click', () => stopMamSpeech());
+    document.getElementById('mam-reexplain')?.addEventListener('click', () => mamReExplainCycle(c));
+    document.getElementById('stry-play').onclick = () => {
+      if (playing) { stopAuto(); draw(); return; }
+      playing = true;
+      narrateCurrent();
+      draw();
+      storyTimer = setInterval(() => {
+        if (idx + 1 >= cards.length) { stopAuto(); draw(); toast('Chapter Story complete!'); return; }
+        idx++;
+        draw();
+        narrateCurrent();
+      }, 6500);
+    };
+  };
+  draw();
+}
+
+/* ---------- "OBSERVATION SE PEHCHANO" LAB OBSERVATION FILTER ---------- */
+function renderObservationFilter() {
+  let tag = 'yellow';
+  const draw = () => {
+    const matches = LAB_PRESETS.filter((p) => p.obsTags && p.obsTags.includes(tag));
+    root.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+        <button class="btn btn-sm" id="obs-home">${icon('arrowLeft', 'icon-xs')} Home</button>
+        <h1 style="font-size:21px;">Observation Se Pehchano</h1>
+        <span></span>
+      </div>
+      <section class="card" style="margin-bottom:16px;">
+        <p class="small muted prose-block" style="margin-bottom:12px;">Click any lab observation below (ppt colour, gas bubbles, silver mirror, smell) to see every matching test &amp; live animated flask preview.</p>
+        <div class="chip-row" style="margin:0;">
+          ${OBSERVATION_FILTERS.map((f) => `<button class="chip ${tag === f.id ? 'active' : ''}" data-otag="${f.id}">${f.label}</button>`).join('')}
+        </div>
+      </section>
+      <div class="chapter-grid">
+        ${matches.map((p) => `
+          <article class="card" style="display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <h3 style="font-size:16.5px;">${p.name}</h3>
+              ${p.pptLabel ? `<span class="pill pill-rose">${p.pptLabel}</span>` : p.gas ? `<span class="pill pill-teal">${p.gas}</span>` : ''}
+            </div>
+            ${renderLabChamberSVG(p, { compact: false, showMeta: true })}
+            <p class="small muted prose-block">${p.obsText}</p>
+          </article>
+        `).join('')}
+      </div>
+    `;
+    document.getElementById('obs-home').onclick = () => navigate('home');
+    root.querySelectorAll('[data-otag]').forEach((b) => b.onclick = () => { tag = b.dataset.otag; draw(); });
   };
   draw();
 }
@@ -642,7 +861,6 @@ function renderFocusQuiz() {
       <div class="progress-track focus-progress"><div class="progress-fill" style="width:${pct}%;"></div></div>
 
       <div class="prompt-stem">${q.stem}</div>
-      ${q.citation ? `<div class="citation">${q.citation}</div>` : ''}
 
       ${q.svgParams ? `<div class="svg-stage" style="flex-direction:column;gap:8px;">
         ${renderReactionStageSVG(activeQuiz.revealed && q.sourceCard ? { ...q.svgParams, reagent: q.sourceCard.reagent, product: q.sourceCard.product } : q.svgParams)}
@@ -685,9 +903,14 @@ function renderFocusQuiz() {
       ${activeQuiz.revealed ? `
         <div class="feedback-box ${activeQuiz.selected === q.answer ? 'correct' : 'error'}">
           <div class="feedback-title">${activeQuiz.selected === q.answer ? `${icon('check', 'icon-xs')} Correct (+4)` : `${icon('x', 'icon-xs')} Incorrect — Review Mechanism`}</div>
-          <p>${q.mechanism}</p>
-          ${q.trick ? `<p style="margin-top:6px;"><strong>Bawaal Trick:</strong> ${q.trick}</p>` : ''}
-          ${q.trap ? `<p style="margin-top:4px;color:var(--rose);"><strong>Trap Alert:</strong> ${q.trap}</p>` : ''}
+          <div class="rxn-stage" style="margin:8px 0 4px;">
+            <div>
+              <p class="small prose-block">${q.mechanism}</p>
+              ${q.trick ? `<p class="small" style="margin-top:6px;"><strong>Bawaal Trick:</strong> ${q.trick}</p>` : ''}
+              ${q.trap ? `<p class="small" style="margin-top:4px;color:var(--rose);"><strong>Trap Alert:</strong> ${q.trap}</p>` : ''}
+            </div>
+            ${q.sourceCard ? renderLabChamberSVG(getLabPresetForCard(q.sourceCard), { compact: true, showMeta: false }) : ''}
+          </div>
         </div>
         ${q.cardId ? `
         <div class="sm2-row" aria-label="SM-2 Spaced Repetition Rating">
@@ -961,53 +1184,132 @@ function renderLevel2GOC() {
   });
 }
 
+let cinemaState = { idx: 0, step: 0, playing: false, speed: 1, narrate: true };
+
 function renderLevel3Mechanisms() {
-  const m = MECHANISMS[mechState.idx];
-  const s = m.steps[mechState.step];
+  const m = CINEMA_MECHANISMS[cinemaState.idx] || CINEMA_MECHANISMS[0];
+  cinemaState.step = Math.min(cinemaState.step, m.steps.length - 1);
+  const s = m.steps[cinemaState.step];
+
+  const speakStep = () => {
+    if (!cinemaState.narrate) return;
+    speakAsMamDual({
+      displayText: `${s.stage}: ${s.maam || s.caption}`,
+      speakDevanagari: `${s.stage}. ${s.maam || s.caption}`,
+      speakEnIN: `${s.stage}. ${s.caption}`
+    }, s.trap ? 'warn' : 'explain');
+  };
+
+  const stopPlay = () => {
+    if (cinemaTimer) { clearInterval(cinemaTimer); cinemaTimer = null; }
+    cinemaState.playing = false;
+  };
+
   root.innerHTML = `
     <div class="focus-card">
       <div class="focus-header">
         <div class="focus-title-group">
           <button class="btn btn-sm btn-ghost" id="m-home">${icon('arrowLeft', 'icon-xs')} Home</button>
-          <span class="pill pill-teal">Level 3 · Mechanism Player</span>
+          <span class="pill pill-teal">Mechanism Cinema · 18</span>
         </div>
-        <select id="mech-sel" class="btn btn-sm" style="max-width:230px;">
-          ${MECHANISMS.map((x, i) => `<option value="${i}" ${i === mechState.idx ? 'selected' : ''}>${x.title.replace(/<[^>]+>/g, '')}</option>`).join('')}
+        <select id="mech-sel" class="btn btn-sm" style="max-width:250px;">
+          ${CINEMA_MECHANISMS.map((x, i) => `<option value="${i}" ${i === cinemaState.idx ? 'selected' : ''}>${i + 1}. ${x.title}</option>`).join('')}
         </select>
       </div>
-      <h2 style="font-size:19px;">${m.title}</h2>
-      <div class="citation" style="margin:4px 0 8px;">${m.citation} · ${s.stage}</div>
-      <div class="svg-stage">${renderMechanismSVG(s.svgType)}</div>
-      <div class="prompt-stem">${s.prompt}</div>
-      <div class="options-grid">
-        ${s.options.map((opt, i) => `
-          <button class="opt-btn ${mechState.answered ? (i === s.answer ? 'correct' : 'wrong') : ''}" data-mopt="${i}" ${mechState.answered ? 'disabled' : ''}>
-            <span class="opt-key">${i + 1}</span><span>${opt}</span>
-          </button>
-        `).join('')}
+
+      <h2 style="font-size:20px;margin-bottom:4px;">${m.title}</h2>
+      <div class="small muted" style="margin-bottom:10px;"><strong>${s.stage}</strong> &nbsp;·&nbsp; Step ${cinemaState.step + 1} of ${m.steps.length}</div>
+
+      <div class="svg-stage" style="flex-direction:column;padding:14px;">
+        ${renderCinemaFrameSVG(s, cinemaState.speed)}
       </div>
-      ${mechState.answered ? `<div class="feedback-box correct"><p><strong>Intermediate:</strong> ${s.guess}</p><p class="small" style="margin-top:4px;">${s.note}</p></div>` : ''}
-      <div class="action-dock">
-        <button class="dock-btn" id="m-replay">Replay Arrow Animation</button>
-        <button class="btn btn-sm btn-primary" id="m-next">${mechState.step + 1 < m.steps.length ? 'Next Step' : 'Next Mechanism'}</button>
+
+      <input type="range" class="cinema-scrubber" id="cin-scrub" min="0" max="${Math.max(0, m.steps.length - 1)}" step="1" value="${cinemaState.step}" aria-label="Step Progress Scrubber" />
+
+      <div class="sub-card" style="margin-top:8px;">
+        <p class="small prose-block">${s.caption}</p>
       </div>
+
+      <div class="cinema-controls">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button class="btn btn-sm" id="cin-prev" ${cinemaState.step === 0 ? 'disabled' : ''}>Prev</button>
+          <button class="btn btn-sm btn-primary" id="cin-play">${cinemaState.playing ? 'Pause' : 'Play'}</button>
+          <button class="btn btn-sm" id="cin-next">${cinemaState.step + 1 < m.steps.length ? 'Next Step' : 'Next Mech'}</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          ${[0.5, 1, 2].map((sp) => `<button class="chip ${cinemaState.speed === sp ? 'active' : ''}" data-cinspeed="${sp}" style="min-height:28px;font-size:11.5px;">${sp}×</button>`).join('')}
+          <label class="tiny" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;margin-left:4px;">
+            <input type="checkbox" id="cin-narrate" ${cinemaState.narrate ? 'checked' : ''} /> Voice
+          </label>
+        </div>
+      </div>
+
+      ${renderMamFloatingBar()}
     </div>
   `;
-  document.getElementById('m-home').onclick = () => navigate('home');
-  document.getElementById('mech-sel').onchange = (e) => { mechState = { idx: Number(e.target.value), step: 0, answered: false, correct: false }; renderLevel3Mechanisms(); };
-  document.getElementById('m-replay').onclick = () => renderLevel3Mechanisms();
-  document.getElementById('m-next').onclick = () => {
-    if (mechState.step + 1 < m.steps.length) mechState.step++;
-    else { mechState.idx = (mechState.idx + 1) % MECHANISMS.length; mechState.step = 0; }
-    mechState.answered = false;
+
+  document.getElementById('m-home').onclick = () => { stopPlay(); navigate('home'); };
+  document.getElementById('mech-sel').onchange = (e) => {
+    stopPlay();
+    cinemaState.idx = Number(e.target.value);
+    cinemaState.step = 0;
+    renderLevel3Mechanisms();
+    const ns = CINEMA_MECHANISMS[cinemaState.idx].steps[0];
+    if (cinemaState.narrate && ns) speakAsMamDual({ displayText: `${ns.stage}: ${ns.maam || ns.caption}`, speakDevanagari: `${ns.stage}. ${ns.maam || ns.caption}`, speakEnIN: `${ns.stage}. ${ns.caption}` }, ns.trap ? 'warn' : 'explain');
+  };
+  document.getElementById('cin-scrub').oninput = (e) => {
+    stopPlay();
+    cinemaState.step = Number(e.target.value);
     renderLevel3Mechanisms();
   };
-  root.querySelectorAll('[data-mopt]').forEach((b) => b.onclick = () => {
-    mechState.answered = true;
-    mechState.correct = Number(b.dataset.mopt) === s.answer;
-    if (mechState.correct) addXP(15);
+  document.getElementById('cin-prev').onclick = () => {
+    stopPlay();
+    cinemaState.step = Math.max(0, cinemaState.step - 1);
+    const ns = m.steps[cinemaState.step];
+    renderLevel3Mechanisms();
+    if (cinemaState.narrate && ns) speakAsMamDual({ displayText: `${ns.stage}: ${ns.maam || ns.caption}`, speakDevanagari: `${ns.stage}. ${ns.maam || ns.caption}`, speakEnIN: `${ns.stage}. ${ns.caption}` }, ns.trap ? 'warn' : 'explain');
+  };
+  document.getElementById('cin-next').onclick = () => {
+    stopPlay();
+    if (cinemaState.step + 1 < m.steps.length) cinemaState.step++;
+    else { cinemaState.idx = (cinemaState.idx + 1) % CINEMA_MECHANISMS.length; cinemaState.step = 0; }
+    const ns = CINEMA_MECHANISMS[cinemaState.idx].steps[cinemaState.step];
+    renderLevel3Mechanisms();
+    if (cinemaState.narrate && ns) speakAsMamDual({ displayText: `${ns.stage}: ${ns.maam || ns.caption}`, speakDevanagari: `${ns.stage}. ${ns.maam || ns.caption}`, speakEnIN: `${ns.stage}. ${ns.caption}` }, ns.trap ? 'warn' : 'explain');
+  };
+  document.getElementById('cin-play').onclick = () => {
+    if (cinemaState.playing) { stopPlay(); renderLevel3Mechanisms(); return; }
+    cinemaState.playing = true;
+    speakStep();
+    renderLevel3Mechanisms();
+    const intervalMs = Math.round(4200 / cinemaState.speed);
+    cinemaTimer = setInterval(() => {
+      const curM = CINEMA_MECHANISMS[cinemaState.idx];
+      if (cinemaState.step + 1 < curM.steps.length) {
+        cinemaState.step++;
+        renderLevel3Mechanisms();
+        const ns = curM.steps[cinemaState.step];
+        if (cinemaState.narrate && ns) speakAsMamDual({ displayText: `${ns.stage}: ${ns.maam || ns.caption}`, speakDevanagari: `${ns.stage}. ${ns.maam || ns.caption}`, speakEnIN: `${ns.stage}. ${ns.caption}` }, ns.trap ? 'warn' : 'explain');
+      } else {
+        stopPlay();
+        renderLevel3Mechanisms();
+        toast('Mechanism playback complete!');
+      }
+    }, intervalMs);
+  };
+  root.querySelectorAll('[data-cinspeed]').forEach((b) => b.onclick = () => {
+    const keepStep = cinemaState.step;
+    cinemaState.speed = Number(b.dataset.cinspeed);
+    stopPlay();
+    cinemaState.step = keepStep;
     renderLevel3Mechanisms();
   });
+  document.getElementById('cin-narrate').onchange = (e) => {
+    cinemaState.narrate = e.target.checked;
+    if (!cinemaState.narrate) stopMamSpeech();
+  };
+  document.getElementById('mam-mute')?.addEventListener('click', () => stopMamSpeech());
+  document.getElementById('mam-reexplain')?.addEventListener('click', () => mamReExplainCycle(null));
 }
 
 function renderLevel4POC() {
@@ -1147,11 +1449,14 @@ function renderSimulators() {
     ['glow', 'Directing Glow & α-H'],
     ['stereo', 'Stereo Tracker'],
     ['3d', '3D Stereo Flip'],
+    ['swipe', 'Before / After Swipe'],
     ['sliders', 'Property Sliders']
   ];
 
   let panel = '';
   if (simState.tab === 'ea') {
+    const syncPct = simState.syncPct ?? 30;
+    const syncData = renderReactionCoordSyncSVG(syncPct, simState.eaMode === 'sn2' ? 'sn2' : 'sn1');
     panel = `
       <div class="chip-row">
         ${[['sn1', 'SN1 (2-Peak)'], ['sn2', 'SN2 (1-Peak)'], ['eas', 'EAS o/p vs meta'], ['kcp-tcp', 'KCP vs TCP']].map(([id, lbl]) => `
@@ -1159,6 +1464,11 @@ function renderSimulators() {
         `).join('')}
       </div>
       <div class="svg-stage">${renderEnergyCurveSVG({ mode: simState.eaMode, subEffect: simState.eaSub, temp: simState.eaTemp })}</div>
+      <div class="sub-card" style="margin:12px 0;">
+        <div class="small" style="font-weight:700;margin-bottom:4px;">Reaction Coordinate Sync (0% → 100%)</div>
+        <div class="svg-stage" style="min-height:165px;padding:10px;margin:8px 0;">${syncData.svg}</div>
+        <input type="range" id="ea-sync" min="0" max="100" value="${syncPct}" style="width:100%;accent-color:var(--teal);" aria-label="Reaction coordinate progress" />
+      </div>
       <div class="split-grid">
         <div class="sub-card">
           <div class="small" style="font-weight:600;margin-bottom:8px;">Substituent Electronic Effect</div>
@@ -1173,6 +1483,35 @@ function renderSimulators() {
           <input type="range" id="ea-temp" min="0" max="100" value="${simState.eaTemp}" />
         </div>
       </div>
+    `;
+  } else if (simState.tab === 'swipe') {
+    const swipePresets = [
+      { id: 'fehling', label: 'Fehling’s', before: 'Fehling A+B (Deep Blue Cu²⁺)', after: 'Brick-Red Cu₂O↓ Precipitate', reagent: 'Aliphatic RCHO, Δ' },
+      { id: 'tollens', label: 'Tollens’', before: 'Clear [Ag(NH₃)₂]⁺ Solution', after: 'Shiny Metallic Silver Mirror', reagent: 'RCHO / ArCHO / HCOOH' },
+      { id: 'br2water', label: 'Br₂ Water', before: 'Reddish-Brown Br₂ Water', after: 'Colourless (or White ppt for Phenol)', reagent: 'C=C / C≡C / Phenol' },
+      { id: 'iodoform', label: 'Iodoform', before: 'Pale Yellow I₂ + aq. NaOH', after: 'Bright Yellow CHI₃↓ (Antiseptic)', reagent: 'CH₃CO– / CH₃CH(OH)–' },
+      { id: 'lassaigne_ns', label: 'Lassaigne N+S', before: 'Amber FeCl₃ + Fusion Extract', after: 'Deep Blood-Red [Fe(SCN)]²⁺', reagent: 'N + S present together' }
+    ];
+    const sp = swipePresets[simState.swipeIdx || 0];
+    const pct = simState.swipePct ?? 50;
+    panel = `
+      <div class="chip-row">
+        ${swipePresets.map((x, i) => `<button class="chip ${i === (simState.swipeIdx || 0) ? 'active' : ''}" data-swidx="${i}">${x.label}</button>`).join('')}
+      </div>
+      <div class="swipe-box">
+        <div class="swipe-layer swipe-before">
+          <span class="pill pill-neutral">BEFORE REACTION</span>
+          <h3 style="margin-top:8px;">${sp.before}</h3>
+          <span class="tiny muted" style="margin-top:4px;">Reagent: ${sp.reagent}</span>
+        </div>
+        <div class="swipe-layer swipe-after" id="swipe-after-layer" style="clip-path:inset(0 0 0 ${100 - pct}%);">
+          <span class="pill pill-green">AFTER REACTION</span>
+          <h3 style="margin-top:8px;color:var(--teal);">${sp.after}</h3>
+          <span class="tiny muted" style="margin-top:4px;">Drag divider left/right to compare</span>
+        </div>
+        <div class="swipe-handle" id="swipe-handle" style="left:${100 - pct}%;"></div>
+      </div>
+      <input type="range" class="swipe-range" id="swipe-slider" min="0" max="100" value="${pct}" aria-label="Before and after swipe divider" />
     `;
   } else if (simState.tab === 'fork') {
     const f = REAGENT_FORKS[simState.forkIdx];
@@ -1336,6 +1675,16 @@ function renderSimulators() {
   root.querySelectorAll('[data-eamode]').forEach((b) => b.onclick = () => { simState.eaMode = b.dataset.eamode; renderSimulators(); });
   root.querySelectorAll('[data-easub]').forEach((b) => b.onclick = () => { simState.eaSub = b.dataset.easub; renderSimulators(); });
   document.getElementById('ea-temp')?.addEventListener('input', (e) => { simState.eaTemp = Number(e.target.value); renderSimulators(); });
+  document.getElementById('ea-sync')?.addEventListener('input', (e) => { simState.syncPct = Number(e.target.value); renderSimulators(); });
+  root.querySelectorAll('[data-swidx]').forEach((b) => b.onclick = () => { simState.swipeIdx = Number(b.dataset.swidx); renderSimulators(); });
+  document.getElementById('swipe-slider')?.addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    simState.swipePct = val;
+    const layer = document.getElementById('swipe-after-layer');
+    const handle = document.getElementById('swipe-handle');
+    if (layer) layer.style.clipPath = `inset(0 0 0 ${100 - val}%)`;
+    if (handle) handle.style.left = `${100 - val}%`;
+  });
   root.querySelectorAll('[data-fork]').forEach((b) => b.onclick = () => { simState.forkIdx = Number(b.dataset.fork); renderSimulators(); });
   root.querySelectorAll('[data-glow]').forEach((b) => b.onclick = () => { simState.glowIdx = Number(b.dataset.glow); renderSimulators(); });
   root.querySelectorAll('[data-psub]').forEach((b) => b.onclick = () => { simState.propSub = b.dataset.psub; renderSimulators(); });
@@ -2034,27 +2383,50 @@ function renderPrintCenter() {
 function renderStatsBackup() {
   const st = loadState();
   const voices = getAvailableIndianVoices();
+  const hasHi = hasHindiVoicePack();
   const chLabels = CHAPTERS.map((c) => c.unit.replace('Unit ', 'U'));
   const chVals = CHAPTERS.map((c) => getChapterMastery(getCardsByChapter(c.id)));
 
   root.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <button class="btn btn-sm" id="st-home">${icon('arrowLeft', 'icon-xs')} Home</button>
-      <h1 style="font-size:20px;">Progress, Ma’am Voice &amp; Source Audit</h1>
+      <h1 style="font-size:21px;">Settings, Fonts &amp; Backup</h1>
       <span></span>
     </div>
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-val">${st.xp}</div><div class="kpi-lbl">Total XP</div></div>
       <div class="kpi-card"><div class="kpi-val">${st.streak}d</div><div class="kpi-lbl">Study Streak</div></div>
-      <div class="kpi-card"><div class="kpi-val">${Object.keys(st.overrides).length}</div><div class="kpi-lbl">Custom Card Edits</div></div>
-      <div class="kpi-card"><div class="kpi-val">${Object.keys(st.matrixDone).length}</div><div class="kpi-lbl">Matrix Cells Solved</div></div>
+      <div class="kpi-card"><div class="kpi-val">${Object.keys(st.overrides).length}</div><div class="kpi-lbl">Custom Edits</div></div>
+      <div class="kpi-card"><div class="kpi-val">${Object.keys(st.matrixDone).length}</div><div class="kpi-lbl">Matrix Solved</div></div>
     </div>
 
-    <div class="split-grid" style="margin-bottom:14px;">
+    <div class="split-grid" style="margin-bottom:16px;">
       <section class="card">
-        <h3>Strict Desi Ma’am Voice Controls</h3>
-        <p class="small muted" style="margin:4px 0 12px;">Zero-cost browser-native Web Speech API prioritizing Indian female voices (<code>hi-IN</code> / <code>en-IN</code>).</p>
+        <h3>Reading Font &amp; Theme</h3>
+        <p class="small muted prose-block" style="margin:4px 0 14px;">Pick the font style that feels easiest on your eyes for long study sessions.</p>
         <div class="field">
+          <label>Font Style</label>
+          <select id="st-font-select">
+            <option value="modern" ${(st.fontTheme || 'modern') === 'modern' ? 'selected' : ''}>Clean Modern (DM Sans + Outfit)</option>
+            <option value="soft" ${st.fontTheme === 'soft' ? 'selected' : ''}>Soft Friendly (Nunito Sans)</option>
+            <option value="classic" ${st.fontTheme === 'classic' ? 'selected' : ''}>Textbook Classic (Source Serif 4)</option>
+            <option value="system" ${st.fontTheme === 'system' ? 'selected' : ''}>Crisp System (Device Native)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Theme Palette</label>
+          <select id="st-theme-select">
+            <option value="light" ${st.theme === 'light' ? 'selected' : ''}>Lab Paper (Light)</option>
+            <option value="sepia" ${st.theme === 'sepia' ? 'selected' : ''}>Warm Sepia Book</option>
+            <option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>Midnight Slate (Dark)</option>
+          </select>
+        </div>
+        <button class="btn btn-sm" id="st-open-guide">Open ? Guide (Hinglish Manual)</button>
+      </section>
+
+      <section class="card">
+        <h3>Ma’am Voice Controls</h3>
+        <div class="field" style="margin-top:8px;">
           <label>Coach Mode</label>
           <select id="st-mam-mode">
             <option value="strict" ${st.mamMode === 'strict' ? 'selected' : ''}>Strict Ma’am / Daant</option>
@@ -2063,44 +2435,38 @@ function renderStatsBackup() {
           </select>
         </div>
         <div class="field">
-          <label>Voice Picker (hi-IN / en-IN preferred)</label>
+          <label>Pronunciation Mode</label>
+          <select id="st-mam-lang">
+            <option value="hi-IN" ${(st.mamLang || 'hi-IN') === 'hi-IN' ? 'selected' : ''}>hi-IN (Devanagari Hindi-Hinglish)</option>
+            <option value="en-IN" ${st.mamLang === 'en-IN' ? 'selected' : ''}>en-IN (Indian English)</option>
+          </select>
+        </div>
+        ${!hasHi ? `<div class="feedback-box hint" style="margin:6px 0 10px;padding:9px 12px;"><p class="tiny">No <code>hi-IN</code> voice pack detected on this browser — app will fall back cleanly to natural Indian English (<code>en-IN</code>).</p></div>` : ''}
+        <div class="field">
+          <label>Voice Picker</label>
           <select id="st-mam-voice">
-            <option value="">Auto-Pick Best Indian Female Voice</option>
+            <option value="">Auto-Pick Best Indian Voice</option>
             ${voices.map((v) => `<option value="${v.name.replace(/"/g, '&quot;')}" ${st.mamVoice === v.name ? 'selected' : ''}>${v.name} (${v.lang})</option>`).join('')}
           </select>
         </div>
         <div class="field">
           <label>Speaking Speed</label>
           <select id="st-mam-rate">
-            ${[0.85, 0.95, 1.0, 1.2].map((r) => `<option value="${r}" ${Math.abs((st.mamRate || 0.95) - r) < 0.03 ? 'selected' : ''}>${r}x</option>`).join('')}
+            ${[0.85, 0.92, 1.0, 1.2].map((r) => `<option value="${r}" ${Math.abs((st.mamRate || 0.92) - r) < 0.03 ? 'selected' : ''}>${r}x</option>`).join('')}
           </select>
         </div>
-        <button class="btn btn-sm" id="st-mam-test">${icon('mic', 'icon-xs')} Test Ma’am Voice</button>
-      </section>
-
-      <section class="card">
-        <h3>Chapter Mastery Analytics</h3>
-        <div class="chart-box" id="mastery-chart-wrap" style="height:210px;margin-top:8px;"><canvas id="mastery-chart-canvas"></canvas></div>
-        <div class="tiny muted" style="margin-top:8px;">Powered by Chart.js v4.6.4 (falls back gracefully when offline).</div>
+        <button class="btn btn-sm btn-primary" id="st-mam-test">${icon('mic', 'icon-xs')} Test Ma’am Voice</button>
       </section>
     </div>
 
-    <section class="card" style="margin-bottom:14px;">
-      <h3>Source Coverage Report (Audited)</h3>
-      <div class="table-wrap" style="margin-top:10px;">
-        <table class="data-table">
-          <thead><tr><th>Unit</th><th>Coverage</th><th>Verified Source</th><th>Upload Needed?</th></tr></thead>
-          <tbody>
-            ${SOURCE_COVERAGE_REPORT.map((s) => `<tr><td><strong>${s.unit}</strong></td><td><span class="pill ${s.status.includes('FULL') || s.status.includes('CONFIRMED') ? 'pill-green' : 'pill-amber'}">${s.status}</span></td><td class="small">${s.source}</td><td class="small muted">${s.needUpload}</td></tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-      <div class="tiny muted" style="margin-top:10px;"><strong>Excluded / Ignored:</strong> ${IGNORED_SOURCES.join(' · ')}</div>
+    <section class="card" style="margin-bottom:16px;">
+      <h3>Chapter Mastery Analytics</h3>
+      <div class="chart-box" id="mastery-chart-wrap" style="height:210px;margin-top:8px;"><canvas id="mastery-chart-canvas"></canvas></div>
     </section>
 
     <section class="card">
-      <h3>One-Click Offline Backup &amp; Restore</h3>
-      <p class="small muted" style="margin:6px 0 14px;">All mastery scores, SM-2 schedules, Mistake Vault logs, Ma’am settings, and custom card overrides live 100% locally in your browser.</p>
+      <h3>Offline Backup &amp; Restore</h3>
+      <p class="small muted prose-block" style="margin:6px 0 14px;">All progress, streaks, SM-2 review queues, custom edits, font &amp; voice settings stay 100% locally in your browser.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-primary" id="btn-export">${icon('download', 'icon-sm')} Export JSON Backup</button>
         <label class="btn" style="cursor:pointer;">${icon('upload', 'icon-sm')} Import JSON Backup<input type="file" id="inp-import" accept=".json,application/json" hidden /></label>
@@ -2111,11 +2477,31 @@ function renderStatsBackup() {
   renderBarChartJS('mastery-chart-canvas', { labels: chLabels, values: chVals, label: 'Mastery %' });
 
   document.getElementById('st-home').onclick = () => navigate('home');
+  document.getElementById('st-open-guide').onclick = () => openGuideDrawer();
+  document.getElementById('st-font-select').onchange = (e) => {
+    const s = loadState();
+    s.fontTheme = e.target.value;
+    saveState(s);
+    syncHeader();
+    toast('Font style updated!');
+  };
+  document.getElementById('st-theme-select').onchange = (e) => {
+    const s = loadState();
+    s.theme = e.target.value;
+    saveState(s);
+    syncHeader();
+    hydrateSmilesElements(root);
+  };
   document.getElementById('st-mam-mode').onchange = (e) => { setMamMode(e.target.value); syncHeader(); toast(`Coach mode: ${e.target.value}`); };
+  document.getElementById('st-mam-lang').onchange = (e) => { setMamLang(e.target.value); toast(`Pronunciation: ${e.target.value}`); };
   document.getElementById('st-mam-voice').onchange = (e) => { setMamVoice(e.target.value); toast('Voice saved.'); };
   document.getElementById('st-mam-rate').onchange = (e) => { setMamRate(e.target.value); toast(`Speed: ${e.target.value}x`); };
   document.getElementById('st-mam-test').onclick = () => {
-    import('./engine/voiceMam.js').then((m) => m.speakAsMam('Namaste beta! Copy-pen ready rakho — aaj Organic Chemistry ke saare traps lock karenge!', 'praise'));
+    speakAsMamDual({
+      displayText: 'Namaste beta! Copy-pen ready rakho — aqueous KOH aur alcoholic KOH ka trap kabhi mat bhoolna!',
+      speakDevanagari: 'नमस्ते बेटा! copy pen ready रखो. aqueous K O H और alcoholic K O H का trap कभी मत भूलना.',
+      speakEnIN: 'Hello beta! Keep your pen ready. Never confuse aqueous K O H with alcoholic K O H.'
+    }, 'praise');
   };
   document.getElementById('btn-export').onclick = () => { exportBackupJSON(); toast('Backup JSON downloaded.'); };
   document.getElementById('inp-import').onchange = async (e) => {
@@ -2135,6 +2521,7 @@ function renderStatsBackup() {
 /* ---------- GLOBAL CONTROLS & KEYBOARD SHORTCUTS ---------- */
 document.getElementById('btn-home').onclick = () => navigate('home');
 document.getElementById('btn-search').onclick = () => openDrawer('drawer-search');
+document.getElementById('btn-guide')?.addEventListener('click', () => openGuideDrawer());
 document.getElementById('btn-stats').onclick = () => navigate('stats');
 document.getElementById('global-search-input').oninput = (e) => renderSearchResults(e.target.value);
 document.getElementById('mam-mode-select').onchange = (e) => {
@@ -2172,6 +2559,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === '/') { e.preventDefault(); openDrawer('drawer-search'); return; }
+  if (e.key === '?') { e.preventDefault(); openGuideDrawer(); return; }
   if (e.key === 'Escape') { closeDrawers(); return; }
   const k = e.key.toLowerCase();
   if (k === 'b') {
@@ -2206,3 +2594,4 @@ if ('serviceWorker' in navigator) {
 /* Boot */
 syncHeader();
 navigate('home');
+maybeShowFirstVisitTour();

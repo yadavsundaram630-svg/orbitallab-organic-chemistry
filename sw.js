@@ -1,5 +1,5 @@
 /* OrbitalLab Service Worker — 100% Offline Cache-First Static Architecture */
-const CACHE_NAME = 'orbitallab-oc-v2.0.1';
+const CACHE_NAME = 'orbitallab-oc-v3.0.1';
 
 const CORE_ASSETS = [
   './',
@@ -19,6 +19,8 @@ const CORE_ASSETS = [
   './engine/simulators.js',
   './engine/animations.js',
   './engine/chemRenderer.js',
+  './engine/labChamber.js',
+  './engine/mechanismCinema.js',
   './engine/mockAndSM2.js',
   './engine/cheatSheetPrint.js',
   './engine/voiceAndState.js',
